@@ -10,6 +10,21 @@ C++17 program, no frameworks and no package manager. It always renders on the mo
 (the integrated one) and pauses whenever the desktop is not visible. Wallpapers live outside the program
 in `wallpapers\<id>\` and are hot-reloaded.
 
+## Where project knowledge lives (mandatory)
+
+All rules, decisions, preferences and state for this project are stored **only in this repository**:
+shared rules in `AGENTS.md`, Claude-only notes in `CLAUDE.md`, current state in `docs/HANDOFF.md`.
+Never put anything about this project into an agent's global/user memory or global settings
+(e.g. `~/.claude/...` memory or settings, `~/.codex/...`, ChatGPT/Claude account memory). The owner works
+with different agents and accounts, and only the repository travels between them. When the owner gives a
+new rule or preference for this project, write it here and commit it.
+
+## GitHub
+
+- Repository: https://github.com/NQUAREx/NativeWall (public, default branch `main`).
+- `gh` CLI is used for GitHub (runs, releases). On the owner's Windows machine it may not be on PATH in
+  older shells: `%LOCALAPPDATA%\Microsoft\WinGet\Links\gh.exe`.
+
 ## Layout
 
 | Path | What |
