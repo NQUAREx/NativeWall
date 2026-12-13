@@ -33,6 +33,12 @@ Keep this file current. Whoever (human, Claude, Codex) stops working updates it 
 
 ## Decisions and gotchas
 
+- 2026-12-14 "parameters are lost after restart": not a code bug. Save/restore path checked (Params page
+  writes every value; Matrix `PresetStore` keeps them when the preset is unchanged). The engine had been
+  started from the agent's sandboxed shell, so it and its settings window wrote to the Claude app's
+  virtualized `%APPDATA%`; the real engine (autostart / `install.ps1` via the real terminal) never saw
+  those values. See the rule in `CLAUDE.md`.
+
 - Build outputs are not in git; get binaries from the CI artifact or a Release.
 - `install.ps1` copies `build-wallpaper.bat` + `find-msvc.bat` so users can build DLL wallpapers
   from the installed folder.
