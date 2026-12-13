@@ -112,10 +112,16 @@ uncommitted or unpushed, and do not ask "should I commit/push?".
    It bumps the version in `res/app.rc`, commits, tags `v<version>` and pushes. CI then builds and
    publishes the GitHub Release with `NativeWall.zip`. Changes only to docs, agent files or CI do not
    need a release.
+   **Then install it on the owner's PC right away** (standing request, do not ask): rebuild so `bin\`
+   carries the bumped version (`build.bat` after `release.ps1`), then run `install.ps1` from the repo root.
+   It stops the running engine, copies the new files to `%LOCALAPPDATA%\Programs\NativeWall`, keeps
+   `%APPDATA%\NativeWall` settings and starts the engine again. Check the installed `NativeWall.exe`
+   version afterwards. From a sandboxed/virtualized agent shell, run it in the owner's real terminal so
+   the files and HKCU keys land in the real profile.
 4. **Check CI:** `gh run list -L 3` (or `gh run watch`). If the build or release fails, fix it and push
    again before doing anything else.
 5. **Before you stop:** working tree clean, everything pushed, `docs/HANDOFF.md` current. Tell the
-   owner what was pushed and which version was released (with the release link).
+   owner what was pushed, which version was released (with the release link) and that it is installed.
 
 If a push is rejected because `main` moved, `git pull --rebase`, rebuild, then push. Never force-push
 `main` and never delete or move published tags.
