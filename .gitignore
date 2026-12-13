@@ -1,0 +1,16 @@
+# Build output (CI and build.bat recreate these)
+/bin/
+/obj/
+wallpapers/*/*.dll
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+
+# Local tooling
+.vs/
+.vscode/
+*.user
+.claude/settings.local.json
+Thumbs.db
