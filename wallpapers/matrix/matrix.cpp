@@ -426,7 +426,9 @@ struct Matrix {
     }
 
     // ----------------------------------------------------------------------- streams
-    void Respawn(Layer& L, Stream& s, bool initial) {
+    // initial — экран заполняется сразу (капли в случайных местах); intro — первый запуск в процессе
+    // движка (старт Windows): все капли начинают над экраном и стекают сверху вместо резкого появления.
+    void Respawn(Layer& L, Stream& s, bool initial, bool intro = false) {
         float k = 1.f + spread * (rng.R(0.25f, 2.2f) - 1.f);
         s.speed = 12.f * k * L.speed * speedMul;
         s.len = std::max(2.f, rng.R(6.f, std::max(10.f, L.rows * 0.75f)) * trailMul);
@@ -436,7 +438,9 @@ struct Matrix {
         s.bright = 1.f - brightSpread * 0.75f * rng.F();
         s.seed = rng.U();
         float gap = L.rows * (0.15f + 2.2f * (1.f - density));
-        s.head = initial ? rng.R(-gap, (float)L.rows + s.len) : -rng.R(0.f, gap) - 1.f;
+        if (intro) initial = false;
+        // при intro добавочный разброс, чтобы при плотном дожде капли не входили ровной стеной
+        s.head = initial ? rng.R(-gap, (float)L.rows + s.len) : -rng.R(0.f, gap + (intro ? L.rows * 0.35f : 0.f)) - 1.f;
         // новая капля входит в экран в движении; при первом кадре — случайная фаза, чтобы не было синхронности
         s.moving = initial ? rng.F() >= stillness : true;
         s.go = s.moving ? 1.f : 0.f;
@@ -564,6 +568,11 @@ struct Matrix {
         static const float kScale[3] = {1.f, 0.72f, 0.5f};
         static const float kBright[3] = {1.f, 0.42f, 0.2f};
         static const float kSpeed[3] = {1.f, 0.75f, 0.55f};
+        // Первое создание в этом процессе движка? Обои пересоздаются при каждой смене настроек, а DLL
+        // выгружается, поэтому метка — переменная окружения процесса: она живёт до выхода движка.
+        static const wchar_t kStarted[] = L"NW_MATRIX_STARTED";
+        bool intro = GetEnvironmentVariableW(kStarted, nullptr, 0) == 0;
+        if (intro) SetEnvironmentVariableW(kStarted, L"1");
         layers.resize(depth);
         for (int li = depth - 1; li >= 0; --li) {          // дальние слои первыми
             Layer& L = layers[depth - 1 - li];
@@ -577,7 +586,7 @@ struct Matrix {
             L.cells.resize((size_t)L.cols * L.rows);
             for (Cell& c : L.cells) c.cur = c.prev = RandomGlyph();
             L.streams.resize((size_t)L.cols * kStreamsPerCol);
-            for (Stream& s : L.streams) Respawn(L, s, true);
+            for (Stream& s : L.streams) Respawn(L, s, true, intro);
         }
         int maxRows = 0;
         for (Layer& L : layers) maxRows = std::max(maxRows, L.rows);

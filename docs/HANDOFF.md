@@ -19,6 +19,9 @@ Keep this file current. Whoever (human, Claude, Codex) stops working updates it 
   presets on the Params page ("Мои пресеты", `%APPDATA%\NativeWall\presets\<id>.json`, any wallpaper),
   Matrix drop stops (`Stillness`, `StillTime`, `MoveEase`) and a built-in preset «Затишье» (drops mostly
   stand, a few move now and then). Built OK; not yet checked visually on the desktop.
+- 2026-12-14: Matrix intro: on the first start of the engine process (e.g. Windows logon) all drops begin
+  above the screen and rain in from the top instead of the screen appearing already full. Built OK; not
+  yet checked visually.
 - CI: `build.yml` installs .NET 10 SDK, builds everything, zips `bin\settings` too; tags `v*` publish a Release.
 
 ## Next steps / ideas
@@ -43,6 +46,9 @@ Keep this file current. Whoever (human, Claude, Codex) stops working updates it 
 - Matrix stops: a stream alternates move/rest phases (`Stillness` = share of time resting, `StillTime` =
   mean rest); only streams whose head is on screen rest and the rest timer only runs there, so drops
   don't pile up at the edges; `go` eases speed 0..1 over `MoveEase` seconds.
+- Matrix intro runs only once per engine process: the marker is the process env var `NW_MATRIX_STARTED`
+  (the DLL is unloaded on every settings apply, so a static would reset). Later recreations (apply,
+  resolution change) fill the screen at once, so tweaking settings doesn't blank the rain.
 - Params page groups come from `; --- name` comment lines inside `[Params]` (parsed only by the UI).
 - Apply is explicit (button / Ctrl+S), not live: each apply recreates the wallpaper (NwDestroy/NwCreate),
   and Matrix presets rewrite values on load; the page re-reads settings.ini after the engine reloads.
