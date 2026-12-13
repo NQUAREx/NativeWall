@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="NativeWall.Settings.Pages.GeneralPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Page.Resources>
+        <Style x:Key="CardGrid" TargetType="Grid">
+            <Setter Property="ColumnSpacing" Value="16" />
+        </Style>
+    </Page.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="{StaticResource PageMaxWidth}" Padding="36,20,36,36" Spacing="4">
+            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Общие" />
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Запуск" />
+            <Border Style="{StaticResource CardStyle}">
+                <Grid Style="{StaticResource CardGrid}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon FontSize="20" Glyph="&#xE7E8;" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Запускать вместе с Windows" />
+                        <TextBlock Style="{StaticResource CardDescriptionStyle}" Text="Обои появляются сразу после входа в систему, значок — в области уведомлений." />
+                    </StackPanel>
+                    <ToggleSwitch
+                        x:Name="AutostartSwitch"
+                        Grid.Column="2"
+                        MinWidth="0"
+                        OffContent="Выкл."
+                        OnContent="Вкл."
+                        Toggled="Autostart_Toggled" />
+                </Grid>
+            </Border>
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Экономия ресурсов" />
+            <Border Style="{StaticResource CardStyle}">
+                <Grid Style="{StaticResource CardGrid}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon FontSize="20" Glyph="&#xE737;" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Пауза, когда рабочий стол закрыт окнами" />
+                        <TextBlock Style="{StaticResource CardDescriptionStyle}" Text="Одним развёрнутым окном или несколькими вместе. Кадры тогда не рисуются совсем." />
+                    </StackPanel>
+                    <ToggleSwitch
+                        x:Name="CoveredSwitch"
+                        Grid.Column="2"
+                        MinWidth="0"
+                        OffContent="Выкл."
+                        OnContent="Вкл."
+                        Toggled="Flag_Toggled"
+                        Tag="PauseWhenCovered" />
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource CardStyle}">
+                <Grid Style="{StaticResource CardGrid}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon FontSize="20" Glyph="&#xE83F;" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Пауза при работе от батареи" />
+                        <TextBlock Style="{StaticResource CardDescriptionStyle}" Text="Когда ноутбук отключён от сети." />
+                    </StackPanel>
+                    <ToggleSwitch
+                        x:Name="BatterySwitch"
+                        Grid.Column="2"
+                        MinWidth="0"
+                        OffContent="Выкл."
+                        OnContent="Вкл."
+                        Toggled="Flag_Toggled"
+                        Tag="PauseOnBattery" />
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource CardStyle}">
+                <Grid Style="{StaticResource CardGrid}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon FontSize="20" Glyph="&#xEBB5;" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Пауза в режиме экономии заряда" />
+                        <TextBlock Style="{StaticResource CardDescriptionStyle}" Text="Когда в Windows включена экономия заряда (энергосбережение)." />
+                    </StackPanel>
+                    <ToggleSwitch
+                        x:Name="SaverSwitch"
+                        Grid.Column="2"
+                        MinWidth="0"
+                        OffContent="Выкл."
+                        OnContent="Вкл."
+                        Toggled="Flag_Toggled"
+                        Tag="PauseOnBatterySaver" />
+                </Grid>
+            </Border>
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Сведения" />
+            <Border Style="{StaticResource CardStyle}">
+                <Grid Style="{StaticResource CardGrid}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon FontSize="20" Glyph="&#xE7F8;" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Видеокарта" />
+                        <TextBlock
+                            x:Name="AdapterText"
+                            Style="{StaticResource CardDescriptionStyle}"
+                            IsTextSelectionEnabled="True" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource CardStyle}">
+                <Grid Style="{StaticResource CardGrid}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon FontSize="20" Glyph="&#xE8B7;" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Настройки и журнал" />
+                        <TextBlock
+                            x:Name="DataDirText"
+                            Style="{StaticResource CardDescriptionStyle}"
+                            IsTextSelectionEnabled="True" />
+                    </StackPanel>
+                    <StackPanel
+                        Grid.Column="2"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                        <Button Click="OpenLog_Click" Content="Открыть журнал" />
+                        <Button Click="OpenData_Click" Content="Открыть папку" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource CardStyle}">
+                <Grid Style="{StaticResource CardGrid}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Image
+                        x:Name="AppIcon"
+                        Width="24"
+                        Height="24" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="NativeWall" />
+                        <TextBlock x:Name="VersionText" Style="{StaticResource CardDescriptionStyle}" />
+                    </StackPanel>
+                    <Button
+                        Grid.Column="2"
+                        Click="Exit_Click"
+                        Content="Завершить работу" />
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

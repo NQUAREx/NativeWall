@@ -5,10 +5,21 @@ Instructions for AI coding agents (Codex, Claude Code, others). Human docs are i
 
 ## What this is
 
-NativeWall: a native live-wallpaper engine for Windows 10/11. A plain Win32 + Direct3D 11 + Direct2D
-C++17 program, no frameworks and no package manager. It always renders on the most power-efficient GPU
-(the integrated one) and pauses whenever the desktop is not visible. Wallpapers live outside the program
-in `wallpapers\<id>\` and are hot-reloaded.
+NativeWall: a native live-wallpaper engine for Windows 10/11. Two programs:
+
+- **Engine** `NativeWall.exe`: plain Win32 + Direct3D 11 + Direct2D C++17, no frameworks. Tray icon,
+  rendering, power handling. It always renders on the most power-efficient GPU (the integrated one) and
+  pauses whenever the desktop is not visible. Wallpapers live in `wallpapers\<id>\` and are hot-reloaded.
+- **Settings window** `settings\NativeWall.Settings.exe`: C# / .NET 10 / WinUI 3 (Windows App SDK,
+  self-contained, unpackaged). The owner asked for the most native Windows 11 UI, so all UI is WinUI 3.
+  The engine starts it on demand (tray click, Start menu) and it exits when closed, so the ~130 MB WinUI
+  process never sits in the background.
+
+They talk via `WM_COPYDATA` to the engine's hidden window (class `NativeWallCtl`); the protocol is the
+`kCmd*` / `kUiState` enum in `src/app.h`, mirrored in `settings/Core/Engine.cs`. Both read/write the
+same `%APPDATA%\NativeWall\settings.ini` (UTF-16, Get/WritePrivateProfileString); after writing, the
+settings window sends a command (`kCmdReload`, `kCmdGeneral`, `kCmdActivate`) and the engine pushes its
+state back.
 
 ## Where project knowledge lives (mandatory)
 
@@ -29,14 +40,15 @@ new rule or preference for this project, write it here and commit it.
 
 | Path | What |
 |---|---|
-| `src/main.cpp` | Engine: settings/INI, desktop embedding (WorkerW), wallpaper loading (HLSL shader or DLL plugin), GPU, render loop, occlusion detection, tray, power/lock handling. Sections are marked `// ==== name`. |
-| `src/gui.cpp` | Settings window (pure Win32 controls), built from each wallpaper's `[Params]`. |
-| `src/app.h` | Shared types (`Param`, `WallpaperInfo`, `General`) and cross-file functions. |
+| `src/main.cpp` | Engine: settings/INI, desktop embedding (WorkerW), wallpaper loading (HLSL shader or DLL plugin), GPU, render loop, occlusion detection, tray, power/lock handling, IPC with the settings window. Sections are marked `// ==== name`. |
+| `src/app.h` | Engine types (`Param`, `WallpaperInfo`, `General`) and the settings-window IPC protocol. |
+| `settings/` | Settings window, C# WinUI 3 (`NativeWall.Settings.csproj`). `Core/` — IPC (`Engine.cs`), INI + `wallpaper.ini` parsing (`Store.cs`), shared state; `Pages/` — Wallpapers, Params (one card per `[Params]` entry, editors in `ParamEditor.cs`), General. |
+| `find-dotnet.bat` | Locates a .NET 10+ SDK (`NW_DOTNET`, PATH, standard folders, `%PUBLIC%\QuietFix\dotnet` on the owner's PC). |
 | `sdk/nativewall.h` | Public C ABI for DLL wallpapers (`NwCreate` / `NwRender` / `NwDestroy`). `NW_API_VERSION` = 1. |
 | `wallpapers/matrix/` | DLL wallpaper example (Matrix rain, Direct2D). |
 | `wallpapers/aurora/` | Shader wallpaper example (`main.hlsl`, Shadertoy-style `mainImage`). |
 | `res/` | Icon (`make-icon.ps1` generates `app.ico`) and version resource `app.rc`. |
-| `build.bat` | Builds `bin\NativeWall.exe` and `wallpapers\matrix\matrix.dll`. |
+| `build.bat` | Builds `bin\NativeWall.exe`, `bin\settings\` (`dotnet publish`) and `wallpapers\matrix\matrix.dll`. |
 | `build-wallpaper.bat <dir>` | Builds one DLL wallpaper. |
 | `find-msvc.bat` | Locates MSVC via vswhere; used by both build scripts. |
 | `release.ps1` | Publishes a new version: bumps `res/app.rc`, commits, tags `v*`, pushes. |
@@ -45,7 +57,10 @@ new rule or preference for this project, write it here and commit it.
 
 ## Build and check
 
-Windows only; needs Visual Studio 2017+ or Build Tools with the C++ workload.
+Windows only; needs Visual Studio 2017+ or Build Tools with the C++ workload, and a .NET 10 SDK for the
+settings window (the owner's PC has a portable one in `C:\Users\Public\QuietFix\dotnet`, found by
+`find-dotnet.bat`). NuGet packages (Windows App SDK) are restored from nuget.org on first build.
+For a dev run, copy `wallpapers\` into `bin\` (the engine looks for `wallpapers\` next to the exe).
 
 ```bat
 build.bat
@@ -62,12 +77,17 @@ Runtime log: `%APPDATA%\NativeWall\nativewall.log`. Settings: `%APPDATA%\NativeW
 
 - Power efficiency is the product. Do not add busy loops, high-resolution timers, discrete-GPU selection,
   or work while paused. Keep the coalescable frame timer and the EcoQoS/efficiency mode.
-- Keep it dependency-free: Win32, D3D11, D2D, DirectWrite, DXGI, d3dcompiler only. Static CRT (`/MT`).
+- Keep the engine dependency-free: Win32, D3D11, D2D, DirectWrite, DXGI, d3dcompiler only. Static CRT (`/MT`).
+  Frameworks belong only in the settings window (`settings/`, WinUI 3), never in the engine.
+- Settings UI: use native WinUI 3 controls and theme resources (cards via `CardStyle`, `ToggleSwitch`,
+  `ColorPicker`, `NumberBox`, `InfoBar`, `ContentDialog`), Russian strings. Reference only the Windows
+  App SDK component packages (`WinUI`, `Foundation`, `Runtime`): the `Microsoft.WindowsAppSDK`
+  metapackage pulls ~60 MB of AI/ML DLLs.
 - Do not break the plugin ABI in `sdk/nativewall.h`. If a change is unavoidable, bump `NW_API_VERSION`
   and keep loading older plugins, or reject them with a clear log message.
 - Source files are UTF-8; user-facing strings are in Russian. `wallpaper.ini` is UTF-8 (BOM optional).
 - `.bat`/`.ps1` files use CRLF (enforced by `.gitattributes`).
-- Build outputs (`bin/`, `obj/`, `wallpapers/*/*.dll`) are not committed; CI builds them.
+- Build outputs (`bin/`, `obj/`, `settings/bin/`, `settings/obj/`, `wallpapers/*/*.dll`) are not committed; CI builds them.
 - Commit messages: short imperative summary line, English or Russian.
 - Commit and push after every finished change; see the workflow below.
 

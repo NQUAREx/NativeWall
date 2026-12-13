@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Окно настроек NativeWall на WinUI 3 (Windows App SDK). Движок обоев — отдельный нативный NativeWall.exe.
+       Сборка: build.bat (dotnet publish в bin\settings). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RootNamespace>NativeWall.Settings</RootNamespace>
+    <AssemblyName>NativeWall.Settings</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\res\app.ico</ApplicationIcon>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <!-- Windows App Runtime кладём рядом с программой: ставить его отдельно не нужно. -->
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>false</SelfContained>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefaultLanguage>ru-RU</DefaultLanguage>
+    <SatelliteResourceLanguages>ru</SatelliteResourceLanguages>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>NativeWall</Product>
+    <Company>NativeWall</Company>
+    <Description>NativeWall — настройки</Description>
+    <!-- Версия одна на всю программу: берётся из res\app.rc (её меняет release.ps1). -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\res\app.rc')), '"FileVersion", "([0-9.]+)"').Groups[1].Value)</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Только нужные части Windows App SDK: метапакет Microsoft.WindowsAppSDK добавил бы ИИ-компоненты
+         (onnxruntime, DirectML, Search, Widgets) — ещё ~60 МБ, которые окну настроек не нужны. -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.2" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\res\app.ico" Link="Assets\app.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

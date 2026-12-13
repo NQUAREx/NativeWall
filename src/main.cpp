@@ -2,6 +2,8 @@
 // Обои лежат в wallpapers\<id>\ и бывают двух типов:
 //   Type=dll    — плагин на C/C++ (см. sdk\nativewall.h)
 //   Type=shader — пиксельный шейдер HLSL, компилируется при загрузке
+// Окно настроек — отдельная программа на WinUI 3 (settings\NativeWall.Settings.exe):
+// она запускается только по требованию и общается с движком через WM_COPYDATA (см. app.h).
 
 #include "app.h"
 #include "../sdk/nativewall.h"
@@ -30,6 +32,7 @@
 #pragma comment(lib, "advapi32.lib")
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "comctl32.lib")
+#pragma comment(linker, "\"/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 
 using Microsoft::WRL::ComPtr;
 
@@ -43,6 +46,14 @@ std::wstring g_settingsIni, g_wallDir, g_adapterName = L"—", g_lastError;
 static std::wstring g_exeDir, g_dataDir, g_logPath, g_tempDir;
 
 enum : UINT_PTR { TIMER_FRAME = 1, TIMER_REBUILD, TIMER_POLL, TIMER_OCCLUSION, TIMER_HOTRELOAD };
+
+static void NotifyStateChanged();
+static void UiSendState(bool wallpapersChanged);
+static void ShowSettings();
+static void SetUserPaused(bool paused);
+static HWND g_ui;             // окно настроек (другой процесс), подписанное на состояние
+static HANDLE g_uiProc;        // процесс настроек, запущенный движком
+static unsigned g_loadGen;     // счётчик загрузок обоев: по нему окно настроек перечитывает параметры
 
 // ================================================================ utils
 void Log(const wchar_t* fmt, ...) {
@@ -503,6 +514,7 @@ static void LoadWallpaper() {
         g_sc->Present(0, 0);
     }
     g_time = 0; g_frame = 0; g_lastQpc.QuadPart = 0;
+    ++g_loadGen;
     // Допуск 10%: Windows может совмещать наши пробуждения с чужими таймерами.
     SetCoalescableTimer(g_ctl, TIMER_FRAME, g_frameMs, nullptr, std::max(1u, g_frameMs / 10));
     StartWatch();
@@ -729,13 +741,73 @@ static void UpdateTray(DWORD action) {
     if (!Shell_NotifyIconW(action, &nid) && action == NIM_MODIFY) Shell_NotifyIconW(NIM_ADD, &nid);
 }
 
-void NotifyStateChanged() {
+static void NotifyStateChanged() {
     if (g_exiting) return;
     UpdateTray(NIM_MODIFY);
-    GuiRefreshStatus();
+    UiSendState(false);
 }
 
-void SetUserPaused(bool p) {
+// ================================================================ settings window (WinUI 3)
+// Состояние для окна настроек: строки ключ=значение; detail — последний ключ, текст до конца (бывает многострочным).
+static void UiSendState(bool wallpapersChanged) {
+    if (!g_ui) return;
+    if (!IsWindow(g_ui)) { g_ui = nullptr; return; }
+    const wchar_t* reason = PauseReason();
+    std::wstring s = L"state=";
+    s += !g_lastError.empty() ? L"error" : reason ? L"paused" : L"running";
+    s += L"\nuserPaused=" + std::wstring(g_userPaused ? L"1" : L"0");
+    s += L"\nactive=" + g_active.id;
+    s += L"\ngeneration=" + std::to_wstring(g_loadGen);
+    s += L"\nwallpapersChanged=" + std::wstring(wallpapersChanged ? L"1" : L"0");
+    s += L"\nadapter=" + g_adapterName;
+    s += L"\ndetail=" + (!g_lastError.empty() ? g_lastError : std::wstring(reason ? reason : L"работает"));
+    COPYDATASTRUCT cd{kUiState, (DWORD)((s.size() + 1) * sizeof(wchar_t)), (PVOID)s.c_str()};
+    DWORD_PTR r;
+    if (!SendMessageTimeoutW(g_ui, WM_COPYDATA, (WPARAM)g_ctl, (LPARAM)&cd, SMTO_ABORTIFHUNG, 1000, &r) && !IsWindow(g_ui))
+        g_ui = nullptr;
+}
+
+static void ShowSettings() {
+    if (g_ui && IsWindow(g_ui)) {
+        if (IsIconic(g_ui)) ShowWindow(g_ui, SW_RESTORE);
+        SetForegroundWindow(g_ui);
+        return;
+    }
+    // Окно уже запускается и ещё не подписалось — второй раз не запускаем.
+    if (g_uiProc && WaitForSingleObject(g_uiProc, 0) == WAIT_TIMEOUT) return;
+    if (g_uiProc) { CloseHandle(g_uiProc); g_uiProc = nullptr; }
+    std::wstring exe = g_exeDir + L"settings\\NativeWall.Settings.exe";
+    std::wstring cmd = L"\"" + exe + L"\"";
+    STARTUPINFOW si{sizeof si};
+    si.dwFlags = STARTF_USESHOWWINDOW;   // движок мог быть запущен скрытым/свёрнутым — окну это не передаём
+    si.wShowWindow = SW_SHOWNORMAL;
+    PROCESS_INFORMATION pi{};
+    AllowSetForegroundWindow(ASFW_ANY);
+    if (!CreateProcessW(exe.c_str(), &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, g_exeDir.c_str(), &si, &pi)) {
+        Log(L"не удалось запустить окно настроек %s (ошибка %lu)", exe.c_str(), GetLastError());
+        TaskDialog(nullptr, g_inst, kAppName, L"Не удалось открыть настройки",
+                   L"Рядом с программой нет settings\\NativeWall.Settings.exe. Переустановите NativeWall.",
+                   TDCBF_OK_BUTTON, TD_ERROR_ICON, nullptr);
+        return;
+    }
+    CloseHandle(pi.hThread);
+    g_uiProc = pi.hProcess;
+}
+
+static void HandleCommand(HWND from, ULONG_PTR cmd, const std::wstring& arg) {
+    switch (cmd) {
+    case kCmdActivate: ScanWallpapers(); ActivateWallpaper(arg); break;
+    case kCmdReload: ReloadWallpaper(); break;
+    case kCmdPause: SetUserPaused(arg == L"1"); break;
+    case kCmdGeneral: LoadGeneral(); NotifyStateChanged(); break;
+    case kCmdSubscribe: g_ui = from; UiSendState(false); break;
+    case kCmdUnsubscribe: if (g_ui == from) g_ui = nullptr; break;
+    case kCmdExit: PostMessageW(g_ctl, WM_CLOSE, 0, 0); break;
+    case kCmdShow: ShowSettings(); break;
+    }
+}
+
+static void SetUserPaused(bool p) {
     g_userPaused = p;
     NotifyStateChanged();
 }
@@ -763,7 +835,9 @@ void ExitApp() {
     for (auto h : g_hooks) UnhookWinEvent(h);
     g_hooks.clear();
     StopWatch();
-    if (HWND gui = GuiWindow()) DestroyWindow(gui);
+    if (g_ui && IsWindow(g_ui)) PostMessageW(g_ui, WM_CLOSE, 0, 0);
+    g_ui = nullptr;
+    if (g_uiProc) { CloseHandle(g_uiProc); g_uiProc = nullptr; }
     NOTIFYICONDATAW nid{sizeof nid}; nid.hWnd = g_ctl; nid.uID = 1;
     Shell_NotifyIconW(NIM_DELETE, &nid);
     ReleaseGpu();
@@ -806,7 +880,7 @@ static LRESULT CALLBACK CtlProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             KillTimer(h, TIMER_HOTRELOAD);
             Log(L"файлы обоев изменились, перезагружаю");
             ReloadWallpaper();
-            GuiWallpapersChanged();
+            UiSendState(true);
             break;
         }
         return 0;
@@ -817,6 +891,14 @@ static LRESULT CALLBACK CtlProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     case WM_APP_SHOW:
         ShowSettings();
         return 0;
+    case WM_COPYDATA: {
+        auto* cd = (const COPYDATASTRUCT*)lp;
+        std::wstring arg;
+        if (cd->lpData && cd->cbData >= sizeof(wchar_t)) arg.assign((const wchar_t*)cd->lpData, cd->cbData / sizeof(wchar_t));
+        while (!arg.empty() && arg.back() == L'\0') arg.pop_back();
+        HandleCommand((HWND)wp, cd->dwData, arg);
+        return TRUE;
+    }
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case ID_SETTINGS: ShowSettings(); break;
@@ -859,10 +941,22 @@ static LRESULT CALLBACK CtlProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(h, m, wp, lp);
 }
 
+// Тёмное меню в трее, если в Windows включена тёмная тема (uxtheme: SetPreferredAppMode, FlushMenuThemes).
+static void AllowDarkMenus() {
+    HMODULE ux = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!ux) return;
+    using SetModeFn = int(WINAPI*)(int);
+    using FlushFn = void(WINAPI*)();
+    if (auto set = (SetModeFn)GetProcAddress(ux, MAKEINTRESOURCEA(135))) set(1);   // AllowDark
+    if (auto flush = (FlushFn)GetProcAddress(ux, MAKEINTRESOURCEA(136))) flush();
+}
+
 // ================================================================ uninstall
 static void Uninstall() {
-    if (MessageBoxW(nullptr, L"Удалить NativeWall вместе с настройками?\nОбои из папки программы тоже будут удалены.",
-                    kAppName, MB_YESNO | MB_ICONQUESTION) != IDYES) return;
+    int button = 0;
+    TaskDialog(nullptr, g_inst, L"Удаление NativeWall", L"Удалить NativeWall вместе с настройками?",
+               L"Обои из папки программы тоже будут удалены.", TDCBF_YES_BUTTON | TDCBF_NO_BUTTON, TD_WARNING_ICON, &button);
+    if (button != IDYES) return;
     if (HWND w = FindWindowW(kCtlClass, nullptr)) {
         DWORD pid = 0; GetWindowThreadProcessId(w, &pid);
         HANDLE p = OpenProcess(SYNCHRONIZE, FALSE, pid);
@@ -891,7 +985,7 @@ static void Uninstall() {
     if (CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
         CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     }
-    MessageBoxW(nullptr, L"NativeWall удалён.", kAppName, MB_ICONINFORMATION);
+    TaskDialog(nullptr, g_inst, kAppName, L"NativeWall удалён.", nullptr, TDCBF_OK_BUTTON, TD_INFORMATION_ICON, nullptr);
 }
 
 // ================================================================ entry
@@ -947,8 +1041,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
     LoadGeneral();
     ScanWallpapers();
 
-    INITCOMMONCONTROLSEX icc{sizeof icc, ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES};
+    INITCOMMONCONTROLSEX icc{sizeof icc, ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&icc);
+    AllowDarkMenus();
     if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, g_d2f.GetAddressOf())) ||
         FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory), (IUnknown**)g_dw.GetAddressOf()))) {
         MessageBoxW(nullptr, L"Не удалось инициализировать Direct2D/DirectWrite.", kAppName, MB_ICONERROR);
@@ -999,8 +1094,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
         bool quit = false;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT) { quit = true; break; }
-            HWND gui = GuiWindow();
-            if (gui && IsDialogMessageW(gui, &msg)) continue;
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }

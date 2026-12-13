@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="NativeWall.Settings.Pages.ParamsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Шапка с кнопками не прокручивается -->
+        <Grid MaxWidth="{StaticResource PageMaxWidth}" Padding="36,20,36,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock x:Name="TitleText" Style="{StaticResource TitleTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="MetaText" Style="{StaticResource CardDescriptionStyle}" Margin="0,4,0,0" />
+            </StackPanel>
+            <StackPanel
+                Grid.Column="1"
+                VerticalAlignment="Bottom"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button x:Name="ResetButton" Click="Reset_Click" ToolTipService.ToolTip="Вернуть значения из wallpaper.ini">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="16" Glyph="&#xE777;" />
+                        <TextBlock Text="По умолчанию" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    x:Name="RevertButton"
+                    Click="Revert_Click"
+                    IsEnabled="False"
+                    ToolTipService.ToolTip="Отменить несохранённые правки">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="16" Glyph="&#xE7A7;" />
+                        <TextBlock Text="Отменить" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    x:Name="ApplyButton"
+                    Click="Apply_Click"
+                    IsEnabled="False"
+                    Style="{StaticResource AccentButtonStyle}"
+                    ToolTipService.ToolTip="Применить (Ctrl+S)">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="S" Modifiers="Control" />
+                    </Button.KeyboardAccelerators>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="16" Glyph="&#xE73E;" />
+                        <TextBlock Text="Применить" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel MaxWidth="{StaticResource PageMaxWidth}" Padding="36,0,36,36">
+                <TextBlock
+                    x:Name="DescText"
+                    Margin="0,0,0,4"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap" />
+                <StackPanel x:Name="Cards" Spacing="4" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

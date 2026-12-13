@@ -14,3 +14,7 @@ wallpapers/*/*.dll
 *.user
 .claude/settings.local.json
 Thumbs.db
+
+# Settings window (dotnet) build output
+/settings/bin/
+/settings/obj/
