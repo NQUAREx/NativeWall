@@ -30,7 +30,7 @@ jobs:
           Copy-Item sdk, wallpapers -Destination $out -Recurse
           Compress-Archive -Path "$out\*" -DestinationPath dist\NativeWall.zip -Force
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: NativeWall
           path: dist/NativeWall/
