@@ -24,6 +24,7 @@ in `wallpapers\<id>\` and are hot-reloaded.
 | `build.bat` | Builds `bin\NativeWall.exe` and `wallpapers\matrix\matrix.dll`. |
 | `build-wallpaper.bat <dir>` | Builds one DLL wallpaper. |
 | `find-msvc.bat` | Locates MSVC via vswhere; used by both build scripts. |
+| `release.ps1` | Publishes a new version: bumps `res/app.rc`, commits, tags `v*`, pushes. |
 | `install.ps1` | Per-user install to `%LOCALAPPDATA%\Programs\NativeWall` (Start menu, uninstall entry, autostart). |
 | `docs/HANDOFF.md` | **Running work log: current state, open tasks, decisions.** |
 
@@ -53,13 +54,33 @@ Runtime log: `%APPDATA%\NativeWall\nativewall.log`. Settings: `%APPDATA%\NativeW
 - `.bat`/`.ps1` files use CRLF (enforced by `.gitattributes`).
 - Build outputs (`bin/`, `obj/`, `wallpapers/*/*.dll`) are not committed; CI builds them.
 - Commit messages: short imperative summary line, English or Russian.
+- Commit and push after every finished change; see the workflow below.
 
-## Continuing work from anywhere
+## Workflow: commit, push and release right away (mandatory)
 
-1. Read `docs/HANDOFF.md` first: it says what is done, what is in progress and what is next.
-2. Work on a branch, open a PR; CI builds it and attaches the binaries as an artifact.
-3. Before you stop, update `docs/HANDOFF.md` (state, next steps, anything you learned the hard way)
-   and commit it with your change.
+The owner wants every finished change on GitHub immediately. Do not wait to be asked, do not leave work
+uncommitted or unpushed, and do not ask "should I commit/push?".
 
-Releases: pushing a tag `v*` (e.g. `v1.1.0`) makes CI publish a GitHub Release with a ready-to-install zip.
-Bump the version in `res/app.rc` in the same commit.
+1. **Start:** `git pull --rebase` on `main`, then read `docs/HANDOFF.md` (what is done, what is next).
+2. **Each finished change** (one logical step that builds):
+   - `build.bat` must end with `OK`. Never commit or push a broken build.
+   - Update `docs/HANDOFF.md` if state, next steps or decisions changed.
+   - Commit to `main` with a clear message and `git push` immediately. No feature branches or PRs
+     unless the owner asks for them.
+3. **New version:** if the change touches what users get (`src/`, `sdk/`, `wallpapers/`, `res/`,
+   `install.ps1`, build scripts), publish a release right after pushing:
+   ```powershell
+   .\release.ps1          # patch: fixes and small improvements (1.0.0 -> 1.0.1)
+   .\release.ps1 -Minor   # new features, new wallpapers, new settings (1.0.1 -> 1.1.0)
+   .\release.ps1 -Major   # breaking plugin ABI / settings format (1.1.0 -> 2.0.0)
+   ```
+   It bumps the version in `res/app.rc`, commits, tags `v<version>` and pushes. CI then builds and
+   publishes the GitHub Release with `NativeWall.zip`. Changes only to docs, agent files or CI do not
+   need a release.
+4. **Check CI:** `gh run list -L 3` (or `gh run watch`). If the build or release fails, fix it and push
+   again before doing anything else.
+5. **Before you stop:** working tree clean, everything pushed, `docs/HANDOFF.md` current. Tell the
+   owner what was pushed and which version was released (with the release link).
+
+If a push is rejected because `main` moved, `git pull --rebase`, rebuild, then push. Never force-push
+`main` and never delete or move published tags.

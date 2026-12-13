@@ -9,6 +9,8 @@ Keep this file current. Whoever (human, Claude, Codex) stops working updates it 
 - Bundled wallpapers: `matrix` (DLL), `aurora` (shader).
 - Repository and CI set up: `build.yml` builds on every push/PR, tags `v*` publish a Release.
 - Build scripts find MSVC via vswhere (`find-msvc.bat`) instead of a hard-coded Build Tools path.
+- Released: v1.0.0. Agents commit + push every finished change to `main` and run `release.ps1` for
+  user-facing changes (rules in `AGENTS.md`).
 
 ## Next steps / ideas
 
