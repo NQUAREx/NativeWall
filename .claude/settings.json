@@ -5,9 +5,32 @@
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git pull:*)",
+      "Bash(git fetch:*)",
+      "Bash(git push)",
+      "Bash(git push origin main)",
       "Bash(gh pr view:*)",
       "Bash(gh run list:*)",
-      "Bash(gh run view:*)"
+      "Bash(gh run view:*)",
+      "Bash(gh run watch:*)",
+      "Bash(gh release view:*)",
+      "PowerShell(cmd /c build.bat)",
+      "PowerShell(.\\release.ps1)",
+      "PowerShell(.\\release.ps1 -Minor)",
+      "PowerShell(.\\release.ps1 -Major)",
+      "PowerShell(git add:*)",
+      "PowerShell(git commit:*)",
+      "PowerShell(git pull:*)",
+      "PowerShell(git push)",
+      "PowerShell(git push origin main)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "PowerShell(git push --force:*)",
+      "PowerShell(git push -f:*)"
     ]
   }
 }
