@@ -99,6 +99,9 @@ struct Stream {
     float wobF = 0, wobP = 0;    // покачивание скорости (независимые капли)
     float rate = 1;              // смен символа в секунду (режим сдвига столбца)
     float bright = 1;            // своя яркость капли
+    float go = 1;                // 0 — капля стоит, 1 — движется (плавно меняется при остановке/старте)
+    float timer = 0;             // сколько ещё длится текущая фаза (движение или остановка), с
+    bool moving = true;
     uint32_t seed = 0;
 };
 
@@ -219,6 +222,9 @@ struct PresetStore {
         EnsureUnicode(storeIni);
         std::wstring chosen = Read(settingsIni, section, L"Preset");
         std::wstring last = Read(storeIni, L"_state", L"Last");
+        // окно настроек применило свой пресет пользователя: значения заданы целым набором, их не заменять
+        bool explicitSet = Has(Read(settingsIni, section, L"_Explicit"));
+        if (explicitSet) WritePrivateProfileStringW(section.c_str(), L"_Explicit", nullptr, settingsIni.c_str());
         auto valid = [&](const std::wstring& n) { return Has(n) && Builtin(n) != nullptr; };
         auto current = [&](const P& p) { const wchar_t* v = host->getSetting(host->hostData, p.key.c_str()); return v ? std::wstring(v) : p.def; };
 
@@ -237,7 +243,7 @@ struct PresetStore {
             }
         } else {
             preset = valid(chosen) ? chosen : builtin[0].first;
-            mode = (preset == last || !valid(last)) && preset == chosen ? KEEP : LOAD;
+            mode = ((preset == last || !valid(last)) && preset == chosen) || explicitSet ? KEEP : LOAD;
         }
 
         eff.clear();
@@ -268,6 +274,7 @@ struct Matrix {
     float speedMul = 1, spread = 0.6f, density = 0.7f, trailMul = 1, mutation = 0.35f, headWhite = 0.9f,
           headSize = 1, gusts = 0, smooth = 0.18f, glow = 1, glowRadius = 0.16f, depthBlur = 0.3f, bgGlow = 0,
           cursorLight = 0, wobble = 0, brightSpread = 0;
+    float stillness = 0, stillTime = 6, moveEase = 0.4f;   // остановки капель
     bool mirror = true, independent = false, headFlicker = true;
 
     // часы
@@ -430,6 +437,28 @@ struct Matrix {
         s.seed = rng.U();
         float gap = L.rows * (0.15f + 2.2f * (1.f - density));
         s.head = initial ? rng.R(-gap, (float)L.rows + s.len) : -rng.R(0.f, gap) - 1.f;
+        // новая капля входит в экран в движении; при первом кадре — случайная фаза, чтобы не было синхронности
+        s.moving = initial ? rng.F() >= stillness : true;
+        s.go = s.moving ? 1.f : 0.f;
+        s.timer = PhaseTime(s.moving) * (initial ? rng.F() : 1.f);
+    }
+    // Остановки: капля чередует движение и стоянку. stillness — доля времени, когда капля стоит,
+    // stillTime — средняя длина стоянки; длина движения выводится из них.
+    float PhaseTime(bool moving) {
+        if (stillness <= 0) return 1e9f;
+        float mean = moving ? stillTime * (1.f - stillness) / stillness : stillTime;
+        return std::max(0.05f, mean * rng.R(0.25f, 1.75f));
+    }
+    void UpdateStop(const Layer& L, Stream& s) {
+        if (stillness <= 0) { s.go = 1; return; }
+        // стоят только капли, голова которых на экране: иначе они копились бы у краёв
+        bool onScreen = s.head > 0 && s.head < (float)L.rows;
+        if (onScreen && (s.timer -= dt) <= 0) {
+            s.moving = !s.moving;
+            s.timer = PhaseTime(s.moving);
+        }
+        float target = s.moving || !onScreen ? 1.f : 0.f;
+        s.go = moveEase < 0.01f ? target : s.go + (target - s.go) * (1.f - std::exp(-dt * 3.f / moveEase));
     }
     // Порыв: по экрану прокатываются волны ускорения
     float Gust(int c, const Layer& L) const {
@@ -440,7 +469,7 @@ struct Matrix {
         return 1.f + gusts * 0.45f * wv;
     }
     float StreamSpeed(const Stream& s, float gust) const {
-        return s.speed * (1.f + wobble * 0.35f * std::sin((float)(now * s.wobF) + s.wobP)) * gust;
+        return s.speed * s.go * (1.f + wobble * 0.35f * std::sin((float)(now * s.wobF) + s.wobP)) * gust;
     }
     bool StreamDone(const Layer& L, const Stream& s) const {
         if (s.head - s.len <= L.rows + 1) return false;
@@ -510,6 +539,9 @@ struct Matrix {
         independent = Setting(L"Motion", L"").find(L"Сдвиг") != std::wstring::npos;   // иначе — зажигание новых символов
         wobble = SettingF(L"SpeedWobble", 0, 0, 1);
         brightSpread = SettingF(L"BrightSpread", 0, 0, 1);
+        stillness = SettingF(L"Stillness", 0, 0, 0.98f);
+        stillTime = SettingF(L"StillTime", 6, 0.3f, 120);
+        moveEase = SettingF(L"MoveEase", 0.4f, 0, 5);
         int depth = (int)SettingF(L"Depth", 3, 1, 3);
 
         std::wstring cm = Setting(L"Clock", L"HH:mm");
@@ -641,6 +673,7 @@ struct Matrix {
             for (int k = 0; k < kStreamsPerCol; ++k) {
                 Stream& s = L.streams[(size_t)c * kStreamsPerCol + k];
                 int r0 = (int)std::floor(s.head);
+                UpdateStop(L, s);
                 s.head += StreamSpeed(s, gust) * dt;
                 int r1 = (int)std::floor(s.head);
                 for (int r = std::max(0, r0 + 1); r <= r1 && r < L.rows; ++r) SetGlyph(colCells[r], RandomGlyph(), false);

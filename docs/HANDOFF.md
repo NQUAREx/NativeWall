@@ -15,6 +15,10 @@ Keep this file current. Whoever (human, Claude, Codex) stops working updates it 
 - Checked on the owner's PC: build OK, window opens, IPC (activate, reload, apply params, general flags,
   pause, /exit closes both processes), single instance. Engine ~33 MB, settings window ~130 MB only while open.
 - Bundled wallpapers: `matrix` (DLL), `aurora` (shader).
+- 2026-12-14: parameter descriptions (`[Help]` section of `wallpaper.ini`, shown as card tooltips), user
+  presets on the Params page ("Мои пресеты", `%APPDATA%\NativeWall\presets\<id>.json`, any wallpaper),
+  Matrix drop stops (`Stillness`, `StillTime`, `MoveEase`) and a built-in preset «Затишье» (drops mostly
+  stand, a few move now and then). Built OK; not yet checked visually on the desktop.
 - CI: `build.yml` installs .NET 10 SDK, builds everything, zips `bin\settings` too; tags `v*` publish a Release.
 
 ## Next steps / ideas
@@ -33,6 +37,12 @@ Keep this file current. Whoever (human, Claude, Codex) stops working updates it 
   the "power efficiency is the product" rule.
 - The engine starts the window with `STARTF_USESHOWWINDOW` + `SW_SHOWNORMAL`; without it the window
   inherited the engine's hidden/minimized show state.
+- User presets are a settings-window feature (engine/plugins don't know them). Applying one writes all
+  values plus `_Explicit=1` to the wallpaper's section (DLL wallpapers only); Matrix's `PresetStore`
+  then keeps the values instead of loading its built-in preset's values, and deletes the key.
+- Matrix stops: a stream alternates move/rest phases (`Stillness` = share of time resting, `StillTime` =
+  mean rest); only streams whose head is on screen rest and the rest timer only runs there, so drops
+  don't pile up at the edges; `go` eases speed 0..1 over `MoveEase` seconds.
 - Params page groups come from `; --- name` comment lines inside `[Params]` (parsed only by the UI).
 - Apply is explicit (button / Ctrl+S), not live: each apply recreates the wallpaper (NwDestroy/NwCreate),
   and Matrix presets rewrite values on load; the page re-reads settings.ini after the engine reloads.

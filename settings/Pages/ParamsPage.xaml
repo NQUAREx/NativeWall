@@ -65,6 +65,48 @@
                     Margin="0,0,0,4"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     TextWrapping="Wrap" />
+                <!-- Свои пресеты: именованные наборы значений, хранятся в %APPDATA%\NativeWall\presets -->
+                <Border x:Name="PresetsCard" Margin="0,16,0,0" Style="{StaticResource CardStyle}">
+                    <ToolTipService.ToolTip>
+                        <TextBlock TextWrapping="Wrap" Text="Сохраните текущие значения всех параметров под своим именем. Выбор пресета подставляет его значения, затем нажмите «Применить»." />
+                    </ToolTipService.ToolTip>
+                    <Grid ColumnSpacing="24">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                            <FontIcon FontSize="20" Glyph="&#xE728;" />
+                            <StackPanel>
+                                <TextBlock Text="Мои пресеты" />
+                                <TextBlock Style="{StaticResource CardDescriptionStyle}" Text="Свои наборы настроек этих обоев" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="8">
+                            <ComboBox
+                                x:Name="PresetBox"
+                                MinWidth="200"
+                                SelectionChanged="PresetBox_SelectionChanged" />
+                            <Button Click="SavePreset_Click" ToolTipService.ToolTip="Сохранить текущие значения как пресет">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon FontSize="16" Glyph="&#xE74E;" />
+                                    <TextBlock Text="Сохранить…" />
+                                </StackPanel>
+                            </Button>
+                            <Button
+                                x:Name="DeletePresetButton"
+                                Click="DeletePreset_Click"
+                                IsEnabled="False"
+                                ToolTipService.ToolTip="Удалить выбранный пресет">
+                                <FontIcon FontSize="16" Glyph="&#xE74D;" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
                 <StackPanel x:Name="Cards" Spacing="4" />
             </StackPanel>
         </ScrollViewer>

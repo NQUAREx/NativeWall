@@ -5,8 +5,9 @@ using Microsoft.Win32;
 namespace NativeWall.Settings.Core;
 
 // Параметр обоев из [Params] wallpaper.ini: Ключ=тип|подпись|по умолчанию|мин|макс (для choice — варианты через ;).
+// Help — описание из секции [Help] (Ключ=текст, «\n» — перенос строки), подсказка при наведении.
 internal sealed record Param(string Key, string Type, string Label, string Default, string[] Options,
-                             double Min, double Max, bool Ranged, string? Group);
+                             double Min, double Max, bool Ranged, string? Group, string Help);
 
 internal sealed class WallpaperInfo
 {
@@ -110,6 +111,7 @@ internal static class Store
     {
         var info = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var pars = new List<(string key, string value, string? group)>();
+        var help = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         string section = "";
         string? group = null;
         foreach (string raw in text.Split('\n'))
@@ -132,6 +134,7 @@ internal static class Store
             string k = line[..eq].Trim(), v = line[(eq + 1)..].Trim();
             if (section.Equals("Wallpaper", StringComparison.OrdinalIgnoreCase)) info.TryAdd(k, v);
             else if (section.Equals("Params", StringComparison.OrdinalIgnoreCase)) pars.Add((k, v, group));
+            else if (section.Equals("Help", StringComparison.OrdinalIgnoreCase)) help[k] = v.Replace("\\n", "\n");
         }
 
         string I(string k, string def) => info.TryGetValue(k, out var v) ? v : def;
@@ -162,7 +165,8 @@ internal static class Store
                 max = ParseNumber(parts[4]);
                 ranged = max > min;
             }
-            w.Params.Add(new Param(key, type, parts[1], parts[2], options, min, max, ranged, grp));
+            w.Params.Add(new Param(key, type, parts[1], parts[2], options, min, max, ranged, grp,
+                                   help.TryGetValue(key, out var h) ? h : ""));
         }
         return w;
     }
